@@ -304,7 +304,7 @@ uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
 varying vec3 vSc;
 #endif
 uniform vec3 uSolDir, uSolColor, uCielo, uSuelo, uTinta;
-uniform float uTiempo, uPixel, uLargo, uAncho, uGrosor, uRalo, uRaiz, uPunta, uPetalo, uSacudida, uEnvoltura, uContraluz, uBrillo;
+uniform float uTiempo, uPixel, uLargo, uAncho, uGrosor, uRalo, uRaiz, uPunta, uPetalo, uSacudida, uEnvoltura, uContraluz, uBrillo, uPeso;
 uniform vec4 uViento, uPisadasCaja, uLuzPos[${LUCES}];
 uniform vec3 uLuzColor[${LUCES}];
 uniform sampler2D uPisadas;
@@ -346,7 +346,7 @@ void main(){
     if (max(dc.x, dc.y) < uPisadasCaja.z*.48) { pz = texture2D(uPisadas, raiz.xz / uPisadasCaja.z); aplasta = smoothstep(0., .6, pz.b); }
   }
 #ifdef PIEL
-  vec3 col = color * uTinta * (1. - aplasta*.5); float pelon = 1. - smoothstep(.03, .12, aExtra.y);
+  vec3 col = color * uTinta * (1. - aplasta*.5); float pelon = max(1. - smoothstep(.03, .12, aExtra.y), uRalo);
   iluminar(mix(pow(col, vec3(1.25)) * mix(uRaiz, 1., .38), col, pelon), raiz, N, N, V, 0., aExtra.x);
   vPos = position * esc / (uAncho * 300.); vNor = normal; vPelon = pelon;
 #else
@@ -355,6 +355,7 @@ void main(){
   vec3 lean = M * lL / esc;
   float onda = sin(dot(raiz, uViento.xyz)*.55 - uTiempo*1.7 + sin(raiz.x*.31 + raiz.z*.23)*2.);
   lean += uViento.xyz * uViento.w * (.55 + .75*onda + .22*sin(uTiempo*(2.5 + az2*2.5) + az*40.));
+  if (uPeso > 0.) { lean.y -= uPeso; lean -= N * min(0., dot(lean, N) + .85); } // el pelo largo cuelga, sin meterse en la piel
   if (uSacudida > 0.) lean += (vec3(az, az2, az3) - .5) * uSacudida * sin(uTiempo*38. + az*6.28) * 2.;
   if (aplasta > .003) { lean = mix(lean, vec3(pz.r*2. - 1., 0., pz.g*2. - 1.) * 2.4 - N * .86, aplasta); L *= 1. - aplasta*.22; }
   vec3 dirF = normalize(N + lean), p1 = N * L * .5 * (1. - aplasta*.82), p2 = dirF * L;
@@ -432,7 +433,7 @@ function material(o, piel) {
     vertexShader: VERT, fragmentShader: FRAG, lights: true, fog: true, vertexColors: piel, side: piel ? THREE.FrontSide : THREE.DoubleSide, defines: piel ? { PIEL: 1 } : {},
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, {
       uLargo: { value: o.largo }, uAncho: { value: o.ancho }, uGrosor: { value: 1 }, uRalo: { value: 0 }, uRaiz: { value: o.raiz }, uPunta: { value: o.punta }, uPetalo: { value: o.petalo ? 1 : 0 },
-      uSacudida: { value: 0 }, uTinta: { value: new THREE.Color(1, 1, 1) }, uEnvoltura: { value: o.envoltura ?? .25 }, uContraluz: { value: o.contraluz ?? .55 }, uBrillo: { value: o.brillo ?? .10 }, uTrazos: { value: null },
+      uSacudida: { value: 0 }, uTinta: { value: new THREE.Color(1, 1, 1) }, uEnvoltura: { value: o.envoltura ?? .25 }, uContraluz: { value: o.contraluz ?? .55 }, uBrillo: { value: o.brillo ?? .10 }, uTrazos: { value: null }, uPeso: { value: 0 },
     }]),
   });
   Object.assign(m.uniforms, comunes); if (piel) m.uniforms.uTrazos.value = trazos();
@@ -449,11 +450,13 @@ const pelajes = new Set(); // lo que crearMundo ajusta cada cuadro según la dis
 /**
  * Cubre de pelo una base (de esculpir, terreno o deMalla).
  * op: { fibra:'pasto', escala:1, trozos:1 (n×n pedazos para terrenos grandes), peine:[x,y,z], peineEn(x,y,z,nx,ny,nz,out),
- *       claros:[[x,y,z,radio],…] pelo corto alrededor de ojos/nariz/boca, largoEn(x,y,z)→0..1, densidadEn(x,y,z)→0..1, semilla, esqueleto: SkinnedMesh, …cualquier valor de FIBRAS }
+ *       claros:[[x,y,z,radio],…] pelo corto alrededor de ojos/nariz/boca, largoEn(x,y,z)→0..1, densidadEn(x,y,z)→0..1, semilla, esqueleto: SkinnedMesh, …cualquier valor de FIBRAS,
+ *       pelo: { tamano:1, largo:1, tupidez:1 } multiplican lo de fábrica y luego se cambian en vivo con grupo.pelo({…}), reserva:1 (2 = siembra el doble para poder tupir o afinar en vivo) }
  */
 export function pelar(base, op = {}) {
   const e = op.escala ?? 1, B = FIBRAS[op.fibra ?? 'pasto'], o = { ...B, ...op };
   if (op.largo === undefined) o.largo = B.largo * e; if (op.ancho === undefined) o.ancho = B.ancho * e; if (op.densidad === undefined) o.densidad = B.densidad / (e * e);
+  const aj = { tamano: 1, largo: 1, tupidez: 1, ...op.pelo }, reserva = lim(Math.max(op.reserva ?? 1, aj.tupidez / aj.tamano), 1, 6);
   const g = base.geometria, A = g.attributes, P = A.position.array, N = A.normal.array, C = A.color.array, X = A.aExtra.array, I = g.index.array, r = azar(o.semilla ?? 7), nt = I.length / 3;
   // 1 · cuántos pelos le tocan a cada triángulo (reparto parejo, sin huecos ni montones)
   const cuota = new Float32Array(nt); let area = 0;
@@ -462,7 +465,7 @@ export function pelar(base, op = {}) {
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
     let s = .5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     if (o.densidadEn) s *= o.densidadEn((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
-    area += cuota[t] = s * o.densidad;
+    area += cuota[t] = s * o.densidad * reserva;
   }
   const tope = Math.ceil(area) + 2, raiz = new Float32Array(tope * 3), nor = new Int8Array(tope * 4), pei = new Int8Array(tope * 4), tin = new Uint8Array(tope * 4), esq = o.esqueleto, hI = esq ? new Uint16Array(tope * 4) : null, hW = esq ? new Float32Array(tope * 4) : null;
   // 2 · sembrar
@@ -493,38 +496,45 @@ export function pelar(base, op = {}) {
   for (let i = q - 1; i > 0; i--) { const j = r() * (i + 1) | 0, h = orden[i]; orden[i] = orden[j]; orden[j] = h; }
   const bb = g.boundingBox, cubos = Array.from({ length: n * n }, () => []);
   if (n === 1) cubos[0] = orden; else for (const i of orden) cubos[Math.min(n - 1, (raiz[i * 3] - bb.min.x) / (bb.max.x - bb.min.x + 1e-6) * n | 0) + n * Math.min(n - 1, (raiz[i * 3 + 2] - bb.min.z) / (bb.max.z - bb.min.z + 1e-6) * n | 0)].push(i);
-  const mat = material(o, false), matPiel = material(o, true), moldes = [o.seg, Math.min(o.seg, 2), 1].map(k => plantilla(k, o.petalo)), grupo = new THREE.Group(), mechas = [];
+  const mat = material(o, false), matPiel = material(o, true), moldes = {}, grupo = new THREE.Group(), mechas = [], mats = [mat], pieles = [matPiel], todas = [];
+  const corto = [o.seg, Math.min(o.seg, 2), 1], alargado = [Math.max(o.seg, 4), 2, 1]; // el pelo que crece necesita más dobleces
+  const juego = (at, esf, segs) => segs.map(k => { const pl = moldes[k] ??= plantilla(k, o.petalo), H = new THREE.InstancedBufferGeometry(); H.setAttribute('position', pl.v); H.setIndex(pl.t); for (const s in at) H.setAttribute(s, at[s]); H.boundingSphere = esf; H.userData.tri = pl.t.length / 3; return H; });
   for (const ids of cubos) {
     if (!ids.length) continue; const m = ids.length, co = (S, w, T) => { const D = new T(m * w); for (let i = 0; i < m; i++) for (let j = 0; j < w; j++) D[i * w + j] = S[ids[i] * w + j]; return D; };
     const at = { aRaiz: new THREE.InstancedBufferAttribute(co(raiz, 3, Float32Array), 3), aNormal: new THREE.InstancedBufferAttribute(co(nor, 4, Int8Array), 4, true), aPeine: new THREE.InstancedBufferAttribute(co(pei, 4, Int8Array), 4, true), aTinte: new THREE.InstancedBufferAttribute(co(tin, 4, Uint8Array), 4, true) };
     if (esq) { at.skinIndex = new THREE.InstancedBufferAttribute(co(hI, 4, Uint16Array), 4); at.skinWeight = new THREE.InstancedBufferAttribute(co(hW, 4, Float32Array), 4); }
     const caja = new THREE.Box3(), v = new THREE.Vector3(), R = at.aRaiz.array; for (let i = 0; i < m; i++) caja.expandByPoint(v.set(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]));
-    const esf = caja.getBoundingSphere(new THREE.Sphere()); esf.radius += o.largo * 1.6;
-    const G = moldes.map(pl => { const H = new THREE.InstancedBufferGeometry(); H.setAttribute('position', pl.v); H.setIndex(pl.t); for (const s in at) H.setAttribute(s, at[s]); H.instanceCount = m; H.boundingSphere = esf; H.userData.tri = pl.t.length / 3; return H; });
+    const esf = caja.getBoundingSphere(new THREE.Sphere()), r0 = esf.radius;
+    const J = [juego(at, esf, corto)], G = J[0];
     const pelo = esq ? new THREE.SkinnedMesh(G[0], mat) : new THREE.Mesh(G[0], mat);
     if (esq) { pelo.bind(esq.skeleton, esq.bindMatrix); pelo.frustumCulled = false; }
     pelo.receiveShadow = true; pelo.renderOrder = -1; // primero el pelo: la piel que tapa ya no cuesta
-    const u = pelo.userData = { pelo, G, m, esf, grosor: 1, ralo: 0, c: 1, i: 0 }; pelo.onBeforeRender = () => { mat.uniforms.uGrosor.value = u.grosor; mat.uniforms.uRalo.value = u.ralo; mat.uniformsNeedUpdate = true; };
+    const u = pelo.userData = { pelo, G, J, at, m, esf, r0, grosor: 1, ralo: 0, c: 1, i: 0, n: m }; todas.push(u); pelo.onBeforeRender = () => { mat.uniforms.uGrosor.value = u.grosor; mat.uniforms.uRalo.value = u.ralo; mat.uniformsNeedUpdate = true; };
     grupo.add(pelo); mechas.push(pelo);
   }
   let piel;
   if (esq) { piel = new THREE.SkinnedMesh(g, matPiel); piel.bind(esq.skeleton, esq.bindMatrix); piel.frustumCulled = false; } else piel = new THREE.Mesh(g, matPiel);
   piel.receiveShadow = piel.castShadow = true; grupo.add(piel);
   const los = (u, v) => { mat.uniforms[u].value = v; matPiel.uniforms[u].value = v; };
+  const peinar = v => { // tamaño, largo y tupidez en vivo: mueve el original y sus copias
+    Object.assign(aj, v); const l = aj.largo * Math.sqrt(aj.tamano); for (const m of mats) { m.uniforms.uLargo.value = o.largo * l; m.uniforms.uPeso.value = lim((l - 1) * .5, 0, 1.6); } for (const m of pieles) { m.uniforms.uRalo.value = lim(1 - aj.tupidez) * .6; m.uniforms.uAncho.value = o.ancho * aj.tamano; }
+    for (const u of todas) { u.G = u.J[l > 1.25 ? 1 : 0] ??= juego(u.at, u.esf, l > 1.25 ? alargado : corto); u.esf.radius = u.r0 + o.largo * 1.6 * Math.max(1, l); } return { ...aj };
+  };
   Object.assign(grupo, {
-    piel, mechas, total: q, opciones: o,
+    piel, mechas, total: q, opciones: o, ajuste: aj, reserva,
+    pelo: peinar,                                      // pelo({ tamano, largo, tupidez }): 1 = de fábrica; sin nada, regresa lo que hay
     sacudir: v => los('uSacudida', v),                 // 0 quieto … 1 perro mojado
     tenir: c => los('uTinta', new THREE.Color(c)),     // multiplica el color de todo el pelaje
-    largo: v => { mat.uniforms.uLargo.value = o.largo * v; }, // crecer o cortar
-    quitar: () => { pelajes.delete(grupo); grupo.removeFromParent(); for (const p of mechas) for (const G of p.userData.G) G.dispose(); g.dispose(); mat.dispose(); matPiel.dispose(); },
+    largo: v => { peinar({ largo: v }); },              // crecer o cortar
+    quitar: () => { pelajes.delete(grupo); grupo.removeFromParent(); for (const p of mechas) for (const J of p.userData.J) for (const G of J ?? []) G.dispose(); g.dispose(); mat.dispose(); matPiel.dispose(); },
   });
   /** Otra igual sin volver a sembrar ni gastar memoria de video. tinta multiplica su color */
   grupo.copia = tinta => {
-    const o2 = new THREE.Group(), clon = m => { if (!tinta) return m; const c = m.clone(); Object.assign(c.uniforms, comunes); if (m.uniforms.uTrazos.value) c.uniforms.uTrazos.value = trazos(); c.uniforms.uTinta.value = new THREE.Color(tinta); return c; }, mp = clon(mat), mq = clon(matPiel);
-    o2.mechas = mechas.map(p => { const u = p.userData, G = u.G.map(g0 => { const H = new THREE.InstancedBufferGeometry(); H.setIndex(g0.index); for (const k in g0.attributes) H.setAttribute(k, g0.attributes[k]); H.boundingSphere = u.esf; H.userData.tri = g0.userData.tri; return H; }), q = new THREE.Mesh(G[0], mp), v = q.userData = { ...u, pelo: q, G }; q.receiveShadow = true; q.renderOrder = -1; q.onBeforeRender = () => { mp.uniforms.uGrosor.value = v.grosor; mp.uniforms.uRalo.value = v.ralo; mp.uniformsNeedUpdate = true; }; o2.add(q); return q; });
-    o2.piel = new THREE.Mesh(g, mq); o2.piel.castShadow = o2.piel.receiveShadow = true; o2.add(o2.piel); o2.opciones = o; o2.total = q; o2.quitar = () => { pelajes.delete(o2); o2.removeFromParent(); }; pelajes.add(o2); return o2;
+    const o2 = new THREE.Group(), clon = m => { if (!tinta) return m; const c = m.clone(); Object.assign(c.uniforms, comunes); if (m.uniforms.uTrazos.value) c.uniforms.uTrazos.value = trazos(); c.uniforms.uTinta.value = new THREE.Color(tinta); return c; }, mp = clon(mat), mq = clon(matPiel); if (tinta) { mats.push(mp); pieles.push(mq); }
+    o2.mechas = mechas.map(p => { const u = p.userData, J = [juego(u.at, u.esf, corto)], q = new THREE.Mesh(J[0][0], mp), v = q.userData = { ...u, pelo: q, G: J[0], J }; todas.push(v); q.receiveShadow = true; q.renderOrder = -1; q.onBeforeRender = () => { mp.uniforms.uGrosor.value = v.grosor; mp.uniforms.uRalo.value = v.ralo; mp.uniformsNeedUpdate = true; }; o2.add(q); return q; });
+    o2.piel = new THREE.Mesh(g, mq); o2.piel.castShadow = o2.piel.receiveShadow = true; o2.add(o2.piel); Object.assign(o2, { opciones: o, total: q, ajuste: aj, reserva, pelo: peinar, quitar() { pelajes.delete(o2); o2.removeFromParent(); } }); pelajes.add(o2); peinar(); return o2;
   };
-  pelajes.add(grupo);
+  pelajes.add(grupo); peinar();
   return grupo;
 }
 /** Quita algo de la escena y libera su memoria (al cambiar de nivel) */
@@ -545,13 +555,13 @@ export function ajustarDetalle(camara, altoPx, px, tope = 1e9) {
   for (const g of pelajes) { let o = g, ve = true; while (o.parent) { ve &&= o.visible; o = o.parent; } if (!ve || !o.isScene) continue; for (const p of g.mechas) {
     const u = p.userData; _e.copy(u.esf).applyMatrix4(p.matrixWorld);
     if (!(p.visible = !p.frustumCulled || _fr.intersectsSphere(_e))) continue;
-    const w = g.opciones.ancho * g.piel.matrixWorld.getMaxScaleOnAxis() * f / Math.max(camara.near, _e.center.distanceTo(camara.position) - _e.radius * .7);
-    u.c = lim(w / px, .05, 1); u.i = w > 3.4 ? 0 : w > 1.5 ? 1 : 2; L.push(u);
+    const a = g.ajuste, r = a.largo * Math.sqrt(a.tamano), z = g.piel.matrixWorld.getMaxScaleOnAxis() * f / Math.max(camara.near, _e.center.distanceTo(camara.position) - _e.radius * .7), w = g.opciones.ancho * z, l = r > 1.25 ? g.opciones.largo * r * z : 0;
+    u.c = lim(w / px, .05, 1); u.n = Math.min(u.m, u.m / g.reserva * u.c * a.tupidez / a.tamano); u.a = a; u.i = w > 3.4 || l > 26 ? 0 : w > 1.5 || l > 9 ? 1 : 2; L.push(u);
   } }
-  const contar = () => L.reduce((s, u) => s + u.m * u.c * u.G[u.i].userData.tri, 0); let suma = contar();
+  const contar = () => L.reduce((s, u) => s + u.n * u.G[u.i].userData.tri, 0); let suma = contar();
   for (let v = 0; v < 2 && suma > tope; v++) { for (const u of L) u.i = Math.min(2, u.i + 1); suma = contar(); }
   const k = Math.min(1, tope / (suma || 1)); let pelos = 0;
-  for (const u of L) { u.pelo.geometry = u.G[u.i]; pelos += u.m * u.c * k; u.pelo.geometry.instanceCount = Math.max(1, u.m * u.c * k | 0); u.grosor = 1 / (u.c * Math.pow(k, .6)); u.ralo = lim((1 - k) * 1.4); }
+  for (const u of L) { u.pelo.geometry = u.G[u.i]; pelos += u.n * k; u.pelo.geometry.instanceCount = Math.max(1, u.n * k | 0); u.grosor = u.a.tamano / (u.c * Math.pow(k, .6)); u.ralo = lim((1 - k) * 1.4 + lim(1 - u.a.tupidez) * .8); }
   ajustarDetalle.tri = suma * k | 0; return pelos | 0;
 }
 
