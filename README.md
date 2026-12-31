@@ -4,6 +4,8 @@ Efecto de peluche, felpa y musgo en tiempo real para juegos, con gigantes peludo
 
 **Jugar:** https://balddevsstudio.github.io/mundo-peluche/
 
+![Ejemplos del efecto: cinco escenas con gigantes peludos y un viajero chiquito](skill/references/asi-debe-verse.jpg)
+
 Arrastra para caminar, toca al gigante para que se sacuda y junta 5 luces para que anochezca.
 
 ## Contenido
