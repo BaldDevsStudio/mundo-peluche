@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Bailarín de peluche · Bald Devs</title>
+<link rel="icon" href="./icono.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#2a5fb8;color:#fff1df;font:700 17px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#pista{position:fixed;z-index:2;left:24px;right:24px;bottom:6vh;text-align:center;text-shadow:0 1px 6px #1b1040;pointer-events:none}
+#pista{position:fixed;z-index:2;left:24px;right:24px;bottom:200px;text-align:center;text-shadow:0 1px 6px #1b1040;pointer-events:none;transition:opacity .6s}
+#pista.fuera{opacity:0}
+@media (orientation:landscape){#pista{bottom:18px}.panel-pelo{left:auto!important;right:28px!important;bottom:50%!important;width:min(300px,32vw);transform:translateY(50%)}}
 </style>
 </head>
 <body>
@@ -17,6 +20,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 <script type="module">
 import * as THREE from 'three';
 import * as K from './skill/assets/web/peluche.js';
+import { panelPelo } from './skill/assets/web/utileria.js';
 
 const Q = new URLSearchParams(location.search), FOTO = Q.has('foto'), lienzo = document.getElementById('lienzo'), pista = document.getElementById('pista');
 let renderer;
@@ -24,9 +28,12 @@ try { renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, pres
 catch (e) { pista.textContent = 'Este navegador no puede dibujarlo: le falta WebGL 2.'; throw e; }
 const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(32, 1, .5, 420);
 const mundo = K.crearMundo({ renderer, escena, camara, ambiente: 'cobalto', radioSombra: 9, ...(Q.has('n') ? { nivel: +Q.get('n') } : {}) });
+// Encuadre: de los pies a los cuernos, el bailarín cabe entre el borde de arriba y el panel en cualquier pantalla
 const medir = () => {
-  renderer.setSize(innerWidth, innerHeight, false); camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix();
-  const d = Math.max(15, 9 / camara.aspect); camara.position.set(0, 5.2, d); camara.lookAt(0, 3.1, 0);
+  const w = innerWidth, h = innerHeight, abajo = w < h ? 236 : 60, T = Math.tan(camara.fov * Math.PI / 360), ojo = 5.2, pies = .9, cuernos = 8.1;
+  renderer.setSize(w, h, false); camara.aspect = w / h; camara.updateProjectionMatrix(); let d = Math.max(14, 3 / (T * camara.aspect)), a = 0;
+  for (; d < 60; d += .2) { a = Math.atan((ojo - pies) / d) - Math.atan((1 - 2 * abajo / h) * T); if (Math.tan(Math.atan((ojo - cuernos) / d) - a) / T > 36 / h - 1) break; }
+  camara.position.set(0, ojo, d); camara.rotation.set(-a, 0, 0);
 };
 addEventListener('resize', medir); medir();
 await new Promise(r => setTimeout(r, 30));
@@ -39,36 +46,39 @@ const L = K.lomas([
 escena.add(K.pelar(K.terreno({ ancho: 46, fondo: 40, centro: [0, -5], paso: .36, ...L }), { fibra: 'pasto', escala: .7, trozos: 4 }));
 const piso = L.altura(0, 0);
 
-// Cada parte es una pieza esculpida con pelo, colgada de su articulación
+// Cada parte es una pieza esculpida con pelo, colgada de su articulación. reserva: 2 siembra pelos de sobra para poder tupirlo en vivo
 const pelajes = [];
-function parte(padre, x, y, z, piezas, escala = .3, extra = {}) {
+function parte(padre, x, y, z, piezas, extra = {}) {
   const art = new THREE.Group(); art.position.set(x, y, z); padre.add(art);
-  if (piezas) { const p = K.pelar(K.esculpir(piezas, { suavidad: .25, paso: .09, mezclaColor: .2 }), { fibra: 'felpa', escala, ...extra }); art.add(p); pelajes.push(p); }
+  if (piezas) { const p = K.pelar(K.esculpir(piezas, { suavidad: .25, paso: .09, mezclaColor: .2 }), { fibra: 'felpa', escala: .55, reserva: 2, ...extra }); art.add(p); pelajes.push(p); }
   return art;
 }
 const capsula = (a, b, ra, rb, color, largo = 1) => ({ f: 'capsula', a, b, ra, rb, color, largo });
 const bola = (c, r, color, largo = 1) => ({ f: 'elipsoide', c, r, color, largo });
-const TURQ = ['#0f7f86', '#3fe0cf'], CLARO = '#bffff0', AMAR = '#ffcf3f';
+const TURQ = ['#0f7f86', '#3fe0cf'], HONDO = '#0f7f86', CLARO = '#bffff0', AMAR = '#ffcf3f';
 
 const yo = new THREE.Group(); yo.position.y = piso; escena.add(yo);
-const cadera = parte(yo, 0, 2.35, 0, [bola([0, 0, 0], [.72, .5, .55], TURQ)]);
+const cadera = parte(yo, 0, 2.35, 0, [bola([0, 0, 0], [.72, .5, .55], HONDO)]);
 const torso = parte(cadera, 0, .2, 0, [capsula([0, .2, 0], [0, 1.35, 0], .62, .85, TURQ), bola([0, .75, .45], [.45, .62, .35], CLARO, .6)]);
-const cabeza = parte(torso, 0, 2.05, 0, [bola([0, .65, 0], [1, .92, .88], TURQ), bola([0, .35, .68], [.55, .36, .34], CLARO, .35)], .32, { claros: [[-.38, .82, .82, .26], [.38, .82, .82, .26]] });
+const cabeza = parte(torso, 0, 2.05, 0, [bola([0, .65, 0], [1, .92, .88], TURQ), bola([0, .35, .68], [.55, .36, .34], CLARO, .35)], { claros: [[-.38, .82, .82, .26], [.38, .82, .82, .26]] });
 const ojos = [-1, 1].map(q => { const o = K.ojo({ r: .22, parpado: '#127a80' }); o.position.set(q * .38, .82, .76); cabeza.add(o); return o; });
 for (const q of [-1, 1]) cabeza.add(K.cuerno([[q * .55, 1.35, 0], [q * .85, 1.75, .05], [q * .8, 2.15, .1]], { r: .17, anillos: 4 }));
 
 const lados = [-1, 1].map(q => {
   const hombro = parte(torso, q * .9, 1.35, 0, [capsula([0, 0, 0], [0, -.85, 0], .34, .28, TURQ)]);
-  const codo = parte(hombro, 0, -.9, 0, [capsula([0, 0, 0], [0, -.75, 0], .28, .24, TURQ), bola([0, -1, 0], [.34, .36, .3], AMAR, .6)]);
-  const muslo = parte(cadera, q * .42, -.15, 0, [capsula([0, 0, 0], [0, -.9, 0], .4, .32, TURQ)]);
-  const rodilla = parte(muslo, 0, -.95, 0, [capsula([0, 0, 0], [0, -.75, 0], .32, .27, TURQ), bola([0, -.98, .18], [.42, .28, .62], AMAR, .6)]);
+  const codo = parte(hombro, 0, -.9, 0, [capsula([0, 0, 0], [0, -.75, 0], .28, .24, HONDO), bola([0, -1, 0], [.34, .36, .3], AMAR, .6)]);
+  const muslo = parte(cadera, q * .42, -.15, 0, [capsula([0, 0, 0], [0, -.9, 0], .4, .32, HONDO)]);
+  const rodilla = parte(muslo, 0, -.95, 0, [capsula([0, 0, 0], [0, -.75, 0], .32, .27, HONDO), bola([0, -.98, .18], [.42, .28, .62], AMAR, .6)]);
   return { q, hombro, codo, muslo, rodilla };
 });
 
+// Tamaño, largo y tupidez del pelo, en vivo. También se pueden mandar en la dirección: ?largo=2.5&tupidez=.6
+const panel = panelPelo(pelajes); for (const k of ['tamano', 'largo', 'tupidez']) if (+Q.get(k) > 0) panel.poner({ [k]: +Q.get(k) });
+
 // Tres pasos de baile: cambian solos cada 8 tiempos o al tocar
-let paso = +(Q.get('paso') ?? 0), t = 0, cuenta = 0, giro = 0, x0 = null;
+let paso = +(Q.get('paso') ?? 0), t = 0, cuenta = 0, giro = 0, sac = 0, x0 = null, movio = 0;
 function bailar(dt) {
-  t += dt; cuenta += dt * 2;
+  t += dt; cuenta += dt * 2; sac = Math.max(0, sac - dt * 1.25); for (const p of pelajes) p.sacudir(sac * sac * .9);
   if (cuenta >= 8) { cuenta = 0; paso = (paso + 1) % 3; }
   const f = t * Math.PI * 2, s = Math.sin(f), rebote = Math.abs(Math.sin(f));
   cadera.position.set(s * .25, 2.3 + rebote * .18, 0); cadera.rotation.set(0, s * .25, -s * .1);
@@ -85,16 +95,16 @@ function bailar(dt) {
   mundo.pisar(0, 0, 1.5, .8); mundo.actualizar(dt); renderer.render(escena, camara);
 }
 
-lienzo.addEventListener('pointerdown', e => { x0 = e.clientX; });
-lienzo.addEventListener('pointermove', e => { if (x0 !== null) { giro += (e.clientX - x0) * .012; x0 = e.clientX; } });
+lienzo.addEventListener('pointerdown', e => { x0 = e.clientX; movio = 0; });
+lienzo.addEventListener('pointermove', e => { if (x0 === null) return; giro += (e.clientX - x0) * .012; movio += Math.abs(e.clientX - x0); x0 = e.clientX; });
 addEventListener('pointerup', () => { x0 = null; });
-lienzo.addEventListener('click', () => { paso = (paso + 1) % 3; cuenta = 0; pelajes.forEach(p => p.sacudir(1)); });
+lienzo.addEventListener('click', () => { if (movio > 8) return; paso = (paso + 1) % 3; cuenta = 0; sac = 1; pista.classList.add('fuera'); });
 
 if (FOTO) {
   const hasta = +(Q.get('t') ?? .25); while (t < hasta - .001) bailar(.05);
-  renderer.getContext().finish(); pista.hidden = true; window.listo = `${mundo.pelos} pelos`;
+  renderer.getContext().finish(); if (Q.has('limpia')) pista.hidden = panel.hidden = true; window.listo = `${mundo.pelos} pelos · ${mundo.triangulos} triángulos · ${pelajes.reduce((n, p) => n + p.total, 0)} sembrados`;
 } else {
-  pista.textContent = 'Toca para cambiar el paso · arrastra para girarlo';
+  pista.textContent = 'Toca: otro paso · Arrastra: girar';
   let ant = 0; const cuadro = n => { bailar(Math.min(.1, (n - ant) / 1000 || .016)); ant = n; requestAnimationFrame(cuadro); }; requestAnimationFrame(cuadro);
 }
 </script>
