@@ -6,6 +6,7 @@ uniform sampler2D trazos : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ancho = 0.03;
 uniform float raiz_osc = 0.4;
 uniform float envoltura = 0.25;
+uniform float ralo = 0.0;        // pocos pelos: piel más clara y lisa
 uniform vec3 color_base = vec3(1.0);
 uniform float sin_datos = 0.0;   // 1 = la malla no trae color, oclusión ni largo
 uniform vec3 tinta = vec3(1.0);
@@ -28,7 +29,7 @@ void vertex() {
 	v_pos = VERTEX * length(MODEL_MATRIX[1].xyz) / (ancho * 300.0);
 	v_nor = NORMAL;
 	v_nw = normalize(MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	v_pelon = (1.0 - smoothstep(0.03, 0.12, UV.y)) * (1.0 - sin_datos);
+	v_pelon = max((1.0 - smoothstep(0.03, 0.12, UV.y)) * (1.0 - sin_datos), ralo);
 	v_ao = mix(UV.x, 1.0, sin_datos);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float aplasta = 0.0;
