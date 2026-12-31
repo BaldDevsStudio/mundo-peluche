@@ -19,6 +19,7 @@ Cada cuadro, según lo que mide el pelo en pantalla: primero simplifica la brizn
 
 - Pelos sembrados: hasta 600 mil entre todo. En computadora se siembra cerca de un millón por segundo; un celular tarda varias veces más, así que pon un telón de carga y arma por partes con `await`.
 - Terreno de 60×50 con `escala: .8` y `trozos: 5`: ~320 mil. Es lo que más pesa.
+- `tupidez ÷ tamano` multiplica los pelos que se dibujan, y `reserva` los que se siembran. El tope de triángulos sigue mandando: en un celular lento, tupir de más se nota menos.
 - Llamadas de dibujo: menos de 120. Cada `pelar` son dos (pelo y piel); cada `trozo` del terreno, una más.
 - Adornos con `.copia()`, nunca volviendo a esculpir.
 
