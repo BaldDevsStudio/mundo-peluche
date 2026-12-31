@@ -10,6 +10,8 @@ uniform float raiz_osc : hint_range(0.0, 1.0) = 0.4;
 uniform float punta_cla : hint_range(0.0, 1.0) = 0.36;
 uniform float petalo : hint_range(0.0, 1.0) = 0.0;
 uniform float sacudida = 0.0;
+uniform float peso = 0.0;              // el pelo largo cuelga
+uniform float ralo = 0.0;              // pocos pelos: raíces más claras
 uniform float envoltura = 0.25;
 uniform float contraluz = 0.55;
 uniform vec3 tinta = vec3(1.0);
@@ -41,6 +43,8 @@ void vertex() {
 	float onda = sin(dot(raiz, viento.xyz) * 0.55 - TIME * 1.7 + sin(raiz.x * 0.31 + raiz.z * 0.23) * 2.0);
 	lean += viento.xyz * viento.w * (0.55 + 0.75 * onda + 0.22 * sin(TIME * (2.5 + az2 * 2.5) + az * 40.0));
 	lean += (vec3(az, az2, az3) - 0.5) * sacudida * sin(TIME * 38.0 + az * 6.28) * 2.0;
+
+	if (peso > 0.0) { lean.y -= peso; lean -= n * min(0.0, dot(lean, n) + 0.85); }  // sin meterse en la piel
 
 	float aplasta = 0.0;
 	if (huella_centro.z > 0.0 && distance(raiz.xz, huella_centro.xy) < huella_centro.z) {
@@ -74,10 +78,10 @@ void vertex() {
 	vec3 nr = normalize(mix(n + dir_f * 0.35 + lado * x * 0.45, lado * x * 0.95 + frente * sqrt(1.0 - 0.8 * x * x) * 0.9 + n * 0.45, petalo));
 
 	vec3 col = COLOR.rgb * tinta * (1.0 - aplasta * 0.42);
-	vec3 osc = pow(col, vec3(1.55)) * raiz_osc;
+	vec3 osc = mix(pow(col, vec3(1.55)) * raiz_osc, pow(col, vec3(1.25)) * mix(raiz_osc, 1.0, 0.38), ralo);
 	vec3 cla = mix(col * 1.12, sqrt(col) * vec3(1.0, 0.96, 0.95), punta_cla * (0.35 + 0.9 * az3 * az3));
 	v_alb = mix(osc, cla, mix(smoothstep(0.0, 0.95, h), smoothstep(-0.1, 1.0, h), petalo));
-	v_ao = INSTANCE_CUSTOM.z * mix(0.42, 1.0, smoothstep(0.0, 0.75, h));
+	v_ao = INSTANCE_CUSTOM.z * mix(mix(0.42, 0.92, ralo), 1.0, smoothstep(0.0, 0.75, h));
 	v_h = h;
 	v_nw = nr;
 	if (dot(n, v) < -0.55) { p = raiz - n * 1000.0; }  // del otro lado: no se dibuja
