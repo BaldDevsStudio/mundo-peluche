@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mundo peluche</title>
+<meta name="claude:search" content="Juego corto en 3D para celular y computadora. Un viajero de impermeable amarillo camina por lomas cubiertas de pelo de colores y junta cinco luces para encender los cuernos de un gigante peludo mientras cae la noche. Tiene tres mundos: frambuesa, musgo y algodón. Es la prueba jugable del efecto de peluche, felpa o pelo en tiempo real hecho con three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--crema:#fff1df}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a5fb8;color:var(--crema);font:500 16px/1.35 Grandstander,ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{position:fixed;z-index:2;text-shadow:0 1px 6px #1b1040b0}
+#puntos{left:18px;top:20px;display:flex;gap:8px}
+#puntos i{width:16px;height:16px;border-radius:50%;background:#2a184888;box-shadow:inset 0 0 0 2px #fff1df90}
+#puntos .si{background:#ffd97a;box-shadow:0 0 12px 3px #ffc75a}
+#mundos{right:10px;top:6px;display:flex;gap:4px}
+.parche{width:46px;height:46px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center}
+.parche::before{content:"";width:32px;height:32px;border-radius:50%;background:linear-gradient(150deg,var(--a) 45%,var(--b) 55%);outline:2px dashed #fff1dfcc;outline-offset:-5px;box-shadow:0 2px 6px #1b104066;transition:transform .2s}
+.parche[aria-pressed=true]::before{transform:scale(1.22);outline-color:#fff}
+.parche:focus-visible::before,#otro:focus-visible{box-shadow:0 0 0 3px #fff}
+#pista{left:24px;right:24px;bottom:max(46px,7vh);text-align:center;font-size:19px;font-weight:700;text-wrap:balance;pointer-events:none;transition:opacity .6s}
+#datos{left:18px;bottom:12px;font-size:13px;opacity:.8;pointer-events:none}
+#fin{left:0;right:0;bottom:max(46px,8vh);text-align:center}
+#fin p{margin:0 0 12px;font-size:24px;font-weight:700}
+#otro{font:700 18px/1 Grandstander,system-ui,sans-serif;color:#3a1530;background:#ffd97a;border:0;border-radius:18px;padding:17px 24px 14px;min-height:48px;cursor:pointer;outline:2px dashed #b3653a;outline-offset:-7px}
+#palanca{left:-42px;top:-42px;width:84px;height:84px;border-radius:50%;border:2px dashed #fff1df99;pointer-events:none}
+#palanca i{position:absolute;left:24px;top:24px;width:32px;height:32px;border-radius:50%;background:#fff1dfcc}
+#telon{position:fixed;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:16px;background:#2a5fb8;font-size:22px;font-weight:700;transition:opacity .5s}
+#riel{width:180px;height:14px;border-radius:9px;outline:2px dashed #fff1dfaa;outline-offset:3px;overflow:hidden}
+#barra{height:100%;width:0;border-radius:9px;background:#ff8f98;transition:width .2s}
+.fuera{opacity:0;pointer-events:none}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="lienzo" aria-label="Juego: un viajero camina entre lomas peludas frente a un gigante"></canvas>
+<div class="ui" id="puntos" role="img"></div>
+<div class="ui" id="mundos"></div>
+<div class="ui" id="pista">Arrastra para caminar y junta las 5 luces</div>
+<div class="ui" id="datos"></div>
+<div class="ui" id="palanca" hidden><i></i></div>
+<div class="ui" id="fin" hidden><p>Ya tiene luz para la noche</p><button id="otro">Ir a otro mundo</button></div>
+<div id="telon"><span>Peinando el mundo…</span><div id="riel"><div id="barra"></div></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module" src="./juego.js"></script>
+</body>
+</html>

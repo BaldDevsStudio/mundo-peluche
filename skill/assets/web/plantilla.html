@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mi mundo peluche</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2a5fb8;color:#fff1df;font:500 17px/1.35 ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{position:fixed;z-index:2;text-shadow:0 1px 6px #1b1040b0}            /* el grano va en z-index 1: la interfaz siempre arriba de 1 */
+#pista{left:24px;right:24px;bottom:7vh;text-align:center;font-weight:700;text-wrap:balance;pointer-events:none;transition:opacity .6s}
+#datos{left:16px;bottom:10px;font-size:13px;opacity:.8;pointer-events:none}
+#palanca{left:-42px;top:-42px;width:84px;height:84px;border-radius:50%;border:2px dashed #fff1df99;pointer-events:none}
+#palanca i{position:absolute;left:24px;top:24px;width:32px;height:32px;border-radius:50%;background:#fff1dfcc}
+#telon{position:fixed;inset:0;z-index:3;display:grid;place-content:center;background:#2a5fb8;font-size:22px;font-weight:700;transition:opacity .5s}
+.fuera{opacity:0;pointer-events:none}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div class="ui" id="pista">Arrastra para caminar</div>
+<div class="ui" id="datos"></div>
+<div class="ui" id="palanca" hidden><i></i></div>
+<div id="telon">Peinando el mundo…</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module" src="./plantilla.js"></script>
+</body>
+</html>
