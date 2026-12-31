@@ -21,8 +21,9 @@ mi_malla.add_child(p)
 
 ## Peluche
 
-`escala`, `densidad`, `peine`, `claros` (`Array[Vector4]`: xyz + radio), `pisable`, `semilla`. Con una malla que no salió de `a-glb.mjs`: `malla_simple = true` y `color`.
-Por código: `sacudir(0..1)`, `tenir(Color)`, `poner("largo", 1.2)` para cualquier uniforme del shader, `peinar()` si cambió la malla.
+`tamano`, `largo` y `tupidez` cambian el pelo en vivo, desde el editor o por código (`p.largo = 2.5`); 1 = normal. Con `reserva = 2` se siembran pelos de sobra para poder tupir o afinar después.
+Al sembrar: `escala`, `densidad`, `peine`, `claros` (`Array[Vector4]`: xyz + radio), `pisable`, `semilla`. Con una malla que no salió de `a-glb.mjs`: `malla_simple = true` y `color`.
+Por código: `sacudir(0..1)`, `tenir(Color)`, `poner("contraluz", .8)` para cualquier uniforme del shader, `peinar()` si cambió la malla.
 En el editor, la casilla `volver_a_peinar` lo refresca.
 
 ## MundoPeluche
