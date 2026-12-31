@@ -141,7 +141,8 @@ func _process(dt: float) -> void:
 		var w := p.ancho_en_pantalla(cam, foco)
 		L.append(p)
 		parte.append(clampf(w / px, .05, 1.))
-		molde.append(0 if w > 3.4 else (1 if w > 1.5 else 2))
+		var l := p.largo_en_pantalla(w)
+		molde.append(0 if w > 3.4 or l > 26. else (1 if w > 1.5 or l > 9. else 2))
 	# primero simplifica cada pelo; si aún se pasa del tope, dibuja menos
 	var suma := _contar(L, parte, molde)
 	for vuelta in 2:
@@ -149,13 +150,13 @@ func _process(dt: float) -> void:
 		for i in L.size(): molde[i] = mini(2, molde[i] + 1)
 		suma = _contar(L, parte, molde)
 	var k := minf(1., tope_triangulos / maxf(suma, 1.))
-	for i in L.size(): L[i].mostrar(molde[i], parte[i] * k, 1. / (parte[i] * pow(k, .6)))
+	for i in L.size(): L[i].mostrar(molde[i], parte[i], k)
 	triangulos = int(suma * k)
 
 
 static func _contar(L: Array[Peluche], parte: PackedFloat32Array, molde: PackedInt32Array) -> float:
 	var s := 0.
-	for i in L.size(): s += L[i].multimesh.instance_count * parte[i] * L[i].moldes[molde[i]].surface_get_array_index_len(0) / 3.
+	for i in L.size(): s += L[i].cuantos(parte[i]) * L[i].moldes[molde[i]].surface_get_array_index_len(0) / 3.
 	return s
 
 
