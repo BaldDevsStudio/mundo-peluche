@@ -1,6 +1,6 @@
 ---
 name: mundo-peluche
-description: Hace juegos y escenas 3D en tiempo real que se ven de peluche, felpa, musgo o fieltro — lomas acolchadas de colores, gigantes peludos (o de escamas) con un viajero chiquito enfrente, cielo cobalto con grano — en three.js/HTML y en Godot 4, con código listo que ajusta solo su calidad en el celular. Úsalo siempre que un juego o escena deba verse peludo, afelpado, de lana, de musgo o «como esas imágenes de monstruos rosas gigantes», cuando pidan pelo, pasto tupido o plush/fur/fluffy en 3D, o cuando pasen referencias con ese acabado aunque no lo nombren.
+description: Hace juegos y escenas 3D en tiempo real que se ven de peluche, felpa, musgo o fieltro — lomas acolchadas de colores, gigantes peludos (o de escamas) con un viajero chiquito enfrente, cielo cobalto con grano — en three.js/HTML y en Godot 4, con código listo que ajusta solo su calidad en el celular y deja escoger tamaño, largo y tupidez del pelo en vivo. Úsalo siempre que un juego o escena deba verse peludo, afelpado, de lana, de musgo o «como esas imágenes de monstruos rosas gigantes», cuando pidan pelo, pasto tupido o plush/fur/fluffy en 3D, o cuando pasen referencias con ese acabado aunque no lo nombren.
 ---
 
 # Mundo peluche
@@ -14,7 +14,7 @@ El pelo, la luz, las formas, el viento, las pisadas y la calidad automática ya 
 | Archivo | Para qué |
 |---|---|
 | `assets/web/peluche.js` | Núcleo para three.js: esculpir, terreno, pelo, escamas, agua, ojos, cuernos, cielo, nubes, luz, pisadas, calidad automática |
-| `assets/web/utileria.js` | Piezas de juego: matas, columnas, hongos, árboles, casita, faro, viajero animado, vida del gigante, controles, cámara de póster |
+| `assets/web/utileria.js` | Piezas de juego: matas, columnas, hongos, árboles, casita, faro, viajero animado, vida del gigante, controles, cámara de póster, panel para escoger el pelo |
 | `assets/web/plantilla.html` + `.js` | Juego mínimo que ya corre. Parte de aquí |
 | `assets/ejemplo/` | Juego completo con tres mundos y tres gigantes. Para correrlo, cópialo junto a `assets/web/*.js`. Cópiale soluciones, no personajes |
 | `assets/godot/` | Pelo, luz, cielo, nubes, viento y pisadas para Godot 4.4 o más nuevo, en sus tres renderizadores |
@@ -59,6 +59,24 @@ También sirve cualquier modelo: `K.pelar(K.deMalla(malla), {...})`, y si tiene 
 | `petalo` | hojitas gordas | matas del primer plano |
 
 `escala` cambia largo, grosor y densidad juntos. Regla: el pelo mide entre 1/10 y 1/30 de lo que cubre. Más largo se ve despeinado y más corto deja de leerse como pelo.
+
+## Tamaño, largo y tupidez
+
+Tres perillas que multiplican lo de fábrica (1 = normal). Van al crear o se mueven en vivo, sin volver a sembrar:
+
+```js
+const oso = K.pelar(forma, { fibra: 'felpa', escala: .5, reserva: 2, pelo: { largo: 2 } });  // nace greñudo
+oso.pelo({ tamano: 1.6, tupidez: .7 });                                                       // cambia en vivo; lo que no mandas se queda
+U.panelPelo([oso]);                                                                           // deslizadores para que lo escoja el jugador
+```
+
+| Perilla | Qué cambia | Buen rango |
+|---|---|---|
+| `tamano` | lo grueso de cada pelo, y un poco su largo | .4 terciopelo … 2.5 estambre |
+| `largo` | al crecer, cuelga | .2 rapado … 4 greñudo |
+| `tupidez` | cuántos pelos; con pocos se ve la piel | .1 ralo … 2.5 tupido |
+
+Primero elige `fibra` y `escala` para el objeto y luego usa esto encima. `reserva: 2` siembra pelos de sobra: ponla si alguien va a tupir o afinar en vivo; si no, déjala fuera, que cuesta memoria. En Godot son propiedades de `Peluche` con los mismos nombres. Ejemplo completo: `bailarin.html` en https://github.com/BaldDevsStudio/mundo-peluche.
 
 ## Reglas del look
 
