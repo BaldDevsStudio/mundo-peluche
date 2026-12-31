@@ -45,6 +45,8 @@ Para leer: `pelos`, `triangulos`, `nivel`, `hoy.n[0]` (fuerza del sol: 2 de día
 | `fibra` | `pasto`, `musgo`, `felpa`, `melena`, `petalo` |
 | `escala` | 1. Largo, ancho y densidad juntos |
 | `largo, ancho, densidad` | en unidades del mundo y pelos por unidad²; mandan sobre `escala` |
+| `pelo: { tamano, largo, tupidez }` | multiplican lo anterior; 1 = de fábrica. También en vivo con `grupo.pelo({ … })` |
+| `reserva` | 1. `2` siembra el doble y dibuja los de siempre: sobran para tupir o afinar en vivo. Tope, 6 |
 | `trozos` | n×n pedazos para terrenos: solo se dibuja lo que se ve. 5 para 60×50 |
 | `peine, peineEn, caida, caos, mechon, sueltos, variar` | peinado (ver `criaturas.md`) |
 | `claros` | `[[x, y, z, radio], …]` pelo corto alrededor de ojos y nariz |
@@ -53,7 +55,7 @@ Para leer: `pelos`, `triangulos`, `nivel`, `hoy.n[0]` (fuerza del sol: 2 de día
 | `esqueleto` | un `SkinnedMesh`: el pelo sigue sus huesos. Oculta la malla original |
 | `semilla` | |
 
-El grupo trae: `sacudir(0..1)` · `tenir('#hex')` multiplica el color · `largo(×)` crece o corta · `copia('#tinta')` · `quitar()` · `total`, `piel`, `mechas`. `copia` no sirve con `esqueleto`.
+El grupo trae: `sacudir(0..1)` · `tenir('#hex')` multiplica el color · `pelo({ tamano, largo, tupidez })` cambia en vivo y, sin nada, regresa lo que hay; las copias cambian con el original · `largo(×)` atajo del anterior · `copia('#tinta')` · `quitar()` · `total`, `piel`, `mechas`. `copia` no sirve con `esqueleto`.
 
 Personaje de Blender con huesos:
 
@@ -85,6 +87,8 @@ Adornos: `mata`, `dedos`, `cipres`, `hongo`, `bonsai` (todos con `color`, `semil
 `U.camaraPoster(camara, { altura, base, cara, adornos, lejos: 27, lado: 1.2 })` → función `(dt, pos)`.
 
 `U.caminar(quien, palanca, camara, altura, dt, { velocidad, limite: [x, z, rx, rz] })` con `quien = { pos, rumbo }` → `{ vel, dx, dz }`.
+
+`U.panelPelo(pelajes, { padre, rangos, alCambiar })` → tres deslizadores para tamaño, largo y tupidez, con «Restablecer». `rangos: { largo: [.2, 4] }` pone los extremos (la marca de en medio siempre es 1); `alCambiar(valores)` sirve para guardarlos. El elemento trae `poner({ … })` y `valores`; el color de la perilla es `--perilla` en CSS. Vive en `z-index: 2`, pegado abajo.
 
 ## 6. Limpiar
 
