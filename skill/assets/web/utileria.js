@@ -162,3 +162,34 @@ export function caminar(quien, { x, y }, camara, altura, dt, { velocidad = 4.4, 
   }
   p.y = mez(p.y, altura(p.x, p.z), 1 - Math.exp(-dt * 18)); return { vel, dx, dz };
 }
+
+const CSS_PELO = `.panel-pelo{position:fixed;z-index:2;left:22px;right:22px;bottom:max(12px,env(safe-area-inset-bottom));max-width:420px;margin:auto;color:#fff1df;font:700 16px/1 ui-rounded,system-ui,sans-serif;text-shadow:0 1px 5px #1b1040}
+.panel-pelo label{display:grid;grid-template-columns:72px 1fr 34px;gap:12px;align-items:center;height:44px}
+.panel-pelo output{text-align:right;font-variant-numeric:tabular-nums}
+.panel-pelo button{display:block;margin:0 auto;padding:0 18px;height:44px;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.panel-pelo input{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+.panel-pelo input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(#fff1df,#fff1df) center/3px 100% no-repeat #1b1040b0}
+.panel-pelo input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(#fff1df,#fff1df) center/3px 100% no-repeat #1b1040b0}
+.panel-pelo input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--perilla,#ffcf3f);box-shadow:0 2px 8px #1b1040a0}
+.panel-pelo input::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--perilla,#ffcf3f);box-shadow:0 2px 8px #1b1040a0}
+.panel-pelo :focus-visible{outline:3px solid #fff1df;outline-offset:2px;border-radius:8px}`;
+/**
+ * Panel para escoger tamaño, largo y tupidez del pelo en vivo. pelajes: uno o varios de K.pelar(), sembrados con «reserva: 2» para que haya pelos de sobra.
+ * La marca de en medio es 1, como salió de fábrica. Regresa el elemento, con valores y poner({ tamano, largo, tupidez })
+ */
+export function panelPelo(pelajes, { padre = document.body, rangos = {}, alCambiar = null } = {}) {
+  const L = [].concat(pelajes), R = { tamano: [.4, 2.5], largo: [.2, 4], tupidez: [.1, 2.5], ...rangos }, caja = document.createElement('div'), v = L[0].pelo(), F = {};
+  if (!document.getElementById('css-panel-pelo')) { const s = document.createElement('style'); s.id = 'css-panel-pelo'; s.textContent = CSS_PELO; document.head.append(s); }
+  const poner = nuevo => {
+    Object.assign(v, nuevo); for (const p of L) p.pelo(v);
+    for (const k in F) { const [a, b] = R[k], [r, n] = F[k]; r.value = v[k] < 1 ? -Math.log(v[k]) / Math.log(a) : Math.log(v[k]) / Math.log(b); n.value = r.ariaValueText = v[k].toFixed(1); }
+    alCambiar?.({ ...v });
+  };
+  for (const [k, nombre] of [['tamano', 'Tamaño'], ['largo', 'Largo'], ['tupidez', 'Tupidez']]) {
+    const fila = document.createElement('label'), r = document.createElement('input'), n = document.createElement('output'), [a, b] = R[k];
+    Object.assign(r, { type: 'range', min: -1, max: 1, step: .01 }); r.oninput = () => { const x = Math.abs(r.value) < .04 ? 0 : +r.value; poner({ [k]: x < 0 ? a ** -x : b ** x }); };
+    fila.append(nombre, r, n); caja.append(fila); F[k] = [r, n];
+  }
+  const otra = document.createElement('button'); otra.type = 'button'; otra.textContent = 'Restablecer'; otra.onclick = () => poner({ tamano: 1, largo: 1, tupidez: 1 });
+  caja.className = 'panel-pelo'; caja.append(otra); padre.append(caja); poner({}); return Object.assign(caja, { poner, valores: v });
+}
