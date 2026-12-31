@@ -22,6 +22,19 @@ const TRAZOS := preload("trazos.png")
 @export var fibra := Fibra.PASTO
 @export_range(0.1, 8.0, 0.01) var escala := 1.0     ## largo, ancho y densidad juntos
 @export_range(0.05, 3.0, 0.01) var densidad := 1.0  ## 1 = la normal de esa fibra
+@export_range(0.1, 4.0, 0.01) var tamano := 1.0:    ## qué tan grande es cada pelo: el grueso y un poco el largo
+	set(v):
+		tamano = v
+		_ajustar()
+@export_range(0.05, 6.0, 0.01) var largo := 1.0:    ## 1 = el normal de esa fibra; si crece, cuelga
+	set(v):
+		largo = v
+		_ajustar()
+@export_range(0.05, 4.0, 0.01) var tupidez := 1.0:  ## 1 = la normal; menos deja ver la piel
+	set(v):
+		tupidez = v
+		_ajustar()
+@export_range(1.0, 4.0, 0.1) var reserva := 1.0     ## 2 = siembra el doble, para poder tupir o afinar en vivo
 @export var peine := Vector3.ZERO                   ## hacia dónde se acuesta el pelo
 @export var claros: Array[Vector4] = []             ## xyz + radio: pelo corto alrededor de ojos, nariz, boca
 @export var pisable := false                        ## se aplasta con MundoPeluche.pisar()
@@ -41,6 +54,10 @@ var _pelo: ShaderMaterial
 var _piel: ShaderMaterial
 var _centro := Vector3.ZERO
 var _radio := 1.0
+var _reserva := 1.0
+var _caja := AABB()
+var _cortos: Array[ArrayMesh] = []
+var _alargados: Array[ArrayMesh] = []  # con más dobleces, para el pelo que creció
 
 
 func _enter_tree() -> void:
@@ -79,13 +96,13 @@ func peinar() -> void:
 	var f := FIBRAS[fibra]
 	var es_petalo: bool = f.petalo > 0.0
 	ancho = f.ancho * escala
+	_reserva = clampf(maxf(reserva, tupidez / tamano), 1., 6.)
 	_pelo = ShaderMaterial.new()
 	_pelo.shader = PELO
 	_piel = ShaderMaterial.new()
 	_piel.shader = PIEL
 	poner("ancho", ancho)
 	poner("raiz_osc", f.raiz)
-	_pelo.set_shader_parameter("largo", f.largo * escala)
 	_pelo.set_shader_parameter("punta_cla", f.punta)
 	_pelo.set_shader_parameter("petalo", f.petalo)
 	_piel.set_shader_parameter("trazos", TRAZOS)
@@ -95,7 +112,9 @@ func peinar() -> void:
 		_piel.set_shader_parameter("sin_datos", 1.0)
 	if padre and padre.mesh == m: padre.material_override = _piel
 
-	moldes = [_molde(f.seg, es_petalo), _molde(mini(f.seg, 2), es_petalo), _molde(1, es_petalo)]
+	_cortos = [_molde(f.seg, es_petalo), _molde(mini(f.seg, 2), es_petalo), _molde(1, es_petalo)]
+	_alargados = [_molde(maxi(f.seg, 4), es_petalo), _molde(2, es_petalo), _cortos[2]]
+	moldes = _cortos
 	var buf := _sembrar(m, f)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -107,11 +126,37 @@ func peinar() -> void:
 	multimesh = mm
 	material_override = _pelo
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var caja := m.get_aabb().grow(f.largo * escala * 1.7)
-	custom_aabb = caja
+	_caja = m.get_aabb()
+	_ajustar()
+	var caja := _caja.grow(f.largo * escala * 1.7)
 	_centro = caja.get_center()
 	_radio = caja.size.length() * .5
 	if MundoPeluche.actual: MundoPeluche.actual.vestir(self)
+
+
+## Aplica tamaño, largo y tupidez sin volver a sembrar
+func _ajustar() -> void:
+	if _pelo == null or multimesh == null: return
+	var f := FIBRAS[fibra]
+	var l := largo * sqrt(tamano)
+	_pelo.set_shader_parameter("largo", f.largo * escala * l)
+	_pelo.set_shader_parameter("peso", clampf((l - 1.) * .5, 0., 1.6))
+	_pelo.set_shader_parameter("ralo", clampf(1. - tupidez, 0., 1.) * .8)
+	_piel.set_shader_parameter("ralo", clampf(1. - tupidez, 0., 1.) * .6)
+	_piel.set_shader_parameter("ancho", ancho * tamano)
+	moldes = _alargados if l > 1.25 else _cortos
+	custom_aabb = _caja.grow(f.largo * escala * 1.7 * maxf(1., l))
+
+
+## Pixeles de largo de un pelo que creció (0 si no ha crecido), a partir de los que mide de ancho
+func largo_en_pantalla(w: float) -> float:
+	var l := largo * sqrt(tamano)
+	return FIBRAS[fibra].largo * escala * l * w / ancho if l > 1.25 else 0.
+
+
+## Cuántos pelos tocan si se dibuja «parte» de los normales
+func cuantos(parte: float) -> float:
+	return minf(multimesh.instance_count, multimesh.instance_count / _reserva * parte * tupidez / tamano)
 
 
 ## Pixeles de ancho que mide un pelo en pantalla
@@ -120,11 +165,11 @@ func ancho_en_pantalla(cam: Camera3D, foco: float) -> float:
 	return ancho * e * foco / maxf(cam.near, cam.global_position.distance_to(global_transform * _centro) - _radio * e * .7)
 
 
-## La llama MundoPeluche. molde 0 = brizna completa … 2 = un solo triángulo; parte = fracción de pelos que se dibujan
-func mostrar(molde: int, parte: float, grosor: float) -> void:
+## La llama MundoPeluche. molde 0 = brizna completa … 2 = un solo triángulo; parte = fracción de pelos según la distancia; k = recorte por el tope
+func mostrar(molde: int, parte: float, k: float) -> void:
 	if multimesh.mesh != moldes[molde]: multimesh.mesh = moldes[molde]
-	multimesh.visible_instance_count = maxi(1, int(multimesh.instance_count * parte))
-	_pelo.set_shader_parameter("grosor", grosor)
+	multimesh.visible_instance_count = maxi(1, int(cuantos(parte) * k))
+	_pelo.set_shader_parameter("grosor", tamano / (parte * pow(k, .6)))
 
 
 ## Una brizna: x = −1..1, y = 0..1. El shader la dobla y la gira hacia la cámara
@@ -168,7 +213,7 @@ func _sembrar(m: Mesh, f: Dictionary) -> PackedFloat32Array:
 	ruido.fractal_type = FastNoiseLite.FRACTAL_NONE
 	ruido.frequency = f.esc_mechon / escala * .6
 	ruido.seed = semilla
-	var dens: float = f.densidad * densidad / (escala * escala)
+	var dens: float = f.densidad * densidad * _reserva / (escala * escala)
 	var datos: Array[Array] = []
 	var total := 0.0
 	for s in m.get_surface_count():
